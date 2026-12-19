@@ -1,16 +1,17 @@
 #include <pwd.h>
 #include <unistd.h>
 
+#include <print>
 #include <iostream>
 #include <string>
 #include <vector>
-#include <unordered_map>
 #include <filesystem>
 #include <stdexcept>
+#include <map>
 
 // Relative to $HOME
-#define RECIPES_CONFIG "/.config/cheff/recipes/"
-#define RECIPES_LOCAL "/.local/share/cheff/recipes"
+#define RECIPES_CONFIG ".config/cheff/recipes/"
+#define RECIPES_LOCAL ".local/share/cheff/recipes"
 
 std::filesystem::path get_home_dir() {
 	struct passwd *user_entry = getpwuid(getuid());
@@ -22,30 +23,15 @@ std::filesystem::path get_home_dir() {
 	return user_entry->pw_dir;
 }
 
-std::vector<std::string> get_recipe_files() {
-	std::string home = get_home_dir();
-	if (home.empty()) return {};
+std::vector<std::filesystem::path> get_recipe_file_paths() {
+	const std::filesystem::path home_path = get_home_dir();
+	const std::filesystem::path recipes_config = home_path / RECIPES_CONFIG;
 
-	std::string recipes_path = home + RECIPES_CONFIG;
+	std::vector<std::filesystem::path> result = {};
 
-	struct dirent *ent;
-	DIR *dir = opendir(recipes_path.c_str());
-
-	if (dir == nullptr) return {};
-
-	std::vector<std::string> result;
-
-	while ((ent = readdir(dir)) != nullptr) {
-		std::string name(ent->d_name);
-
-		if (name == "." || name == "..") continue;
-
-		std::string path = home + RECIPES_CONFIG + name;
-
-		result.push_back(path);
+	for (auto const& dir_entry : std::filesystem::directory_iterator{recipes_config}) {
+		result.push_back(dir_entry.path());
 	}
-
-	closedir(dir);
 
 	return result;
 }
@@ -59,19 +45,19 @@ bool skip_comment_line(FILE **file) {
 	return true;
 }
 
-std::unordered_map<std::string,std::string> get_items_from_file(std::string file_path) {
+std::map<std::string,std::string> get_items_from_file(std::string file_path) {
 	if(file_path.empty()) return {};
 
 	FILE *file = fopen(file_path.c_str(), "r");
 
 	if (file == nullptr) {
-		std::cout << "Couldn't open file " << file_path << "\n";
+		std::print("Couldn't open file {}\n", file_path);
 		return {};
 	}
 
 	bool in_item = false;
 
-	std::unordered_map<std::string,std::string> items;
+	std::map<std::string,std::string> items;
 
 	std::string current_data;
 	std::string current_key;
@@ -115,11 +101,18 @@ std::unordered_map<std::string,std::string> get_items_from_file(std::string file
 }
 
 int main() {
-	std::vector<std::string> recipe_files = get_recipe_files();
+	std::vector<std::filesystem::path> recipe_files = get_recipe_file_paths();
 
 	if (recipe_files.empty()) return 1;
 
-	std::unordered_map<std::string,std::string> items = get_items_from_file(recipe_files[0]);
+	std::print("{}\n", recipe_files[0].c_str());
+
+	std::map<std::string,std::string> items = get_items_from_file(recipe_files[0]);
+
+
+	for (const auto& [key, val] : items) {
+		std::print("{}\n", key);
+	}
 
 	return 0;
 }
