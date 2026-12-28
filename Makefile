@@ -1,5 +1,5 @@
 CC=g++
-CFLAGS=-Wall -Wextra -pedantic -std=c++23
+CFLAGS=-Wall -Wextra -pedantic 
 
 build:
 	$(CC) $(CFLAGS) main.cpp -o cheff

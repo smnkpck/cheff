@@ -1,13 +1,14 @@
 #include <pwd.h>
 #include <unistd.h>
 
-#include <print>
 #include <iostream>
 #include <string>
 #include <vector>
 #include <filesystem>
 #include <stdexcept>
 #include <map>
+
+#include "ext/toml.hpp"
 
 // Relative to $HOME
 #define RECIPES_CONFIG ".config/cheff/recipes/"
@@ -36,83 +37,24 @@ std::vector<std::filesystem::path> get_recipe_file_paths() {
 	return result;
 }
 
-bool skip_comment_line(FILE **file) {
-	char ch;
-	while ((ch = fgetc(*file)) != '\n') {
-		if (feof(*file)) return false;
+toml::table parse_file(std::filesystem::path file_path) {
+	toml::table tbl;
+
+	try {
+		tbl = toml::parse_file(file_path.c_str());
 	}
+	catch (const toml::parse_error& err) {
 
-	return true;
-}
-
-std::map<std::string,std::string> get_items_from_file(std::string file_path) {
-	if(file_path.empty()) return {};
-
-	FILE *file = fopen(file_path.c_str(), "r");
-
-	if (file == nullptr) {
-		std::print("Couldn't open file {}\n", file_path);
+		std::cerr << "Parsing failed:\n" << err << "\n";
 		return {};
 	}
 
-	bool in_item = false;
-
-	std::map<std::string,std::string> items;
-
-	std::string current_data;
-	std::string current_key;
-
-	while (!feof(file)) {
-		char ch = fgetc(file);
-
-		if (ch == '#') {
-			if (!skip_comment_line(&file)) return {};
-
-			continue;
-		}
-
-		if (in_item) {
-			if (ch == '}') {
-				in_item = false;
-
-				items[current_key] = current_data;
-				current_key = "";
-				current_data = "";
-
-				continue;
-			}
-
-			current_data.push_back(ch);
-		}
-		else {
-			if (ch == ' ' || ch == '\n') {
-				continue;
-			}
-			else if (ch == '{') {
-				in_item = true;
-				continue;
-			}
-
-			current_key.push_back(ch);
-		}
-	}
-
-	return items;
+	return tbl;
 }
 
 int main() {
 	std::vector<std::filesystem::path> recipe_files = get_recipe_file_paths();
 
-	if (recipe_files.empty()) return 1;
-
-	std::print("{}\n", recipe_files[0].c_str());
-
-	std::map<std::string,std::string> items = get_items_from_file(recipe_files[0]);
-
-
-	for (const auto& [key, val] : items) {
-		std::print("{}\n", key);
-	}
 
 	return 0;
 }
